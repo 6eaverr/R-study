@@ -1,0 +1,405 @@
+---
+title: "데이터사이언스개론 중간고사 Review 풀이"
+author: "박서준 (60231212)"
+date: "2026-04-28"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    theme: flatly
+    highlight: tango
+    df_print: kable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+library(dplyr)
+library(ggplot2)
+```
+
+---
+
+# I. 데이터 불러오기와 전처리
+
+## 문제 1. CAschool.csv 파일 읽기
+
+```{r}
+CAschool <- read.csv("CASchools.csv")
+```
+
+> `read.csv()` : CSV 파일을 데이터프레임으로 읽어오는 함수
+
+---
+
+## 문제 2. 데이터 구조 확인
+
+```{r}
+str(CAschool)
+```
+
+> `str()` : 데이터프레임의 변수 타입, 행/열 수, 첫 몇 개 값을 보여줌
+
+---
+
+## 문제 3. district, county, grades → 범주형 변환
+
+```{r}
+CAschool <- CAschool %>%
+  mutate(
+    district = as.factor(district),
+    county   = as.factor(county),
+    grades   = as.factor(grades)
+  )
+```
+
+> `as.factor()` : 변수를 범주형(factor)으로 변환. `mutate()` 안에서 여러 변수를 동시에 변환 가능
+
+---
+
+## 문제 4. read와 math 평균 → avg_score 변수 생성
+
+```{r}
+CAschool <- CAschool %>%
+  mutate(avg_score = (read + math) / 2)
+```
+
+---
+
+## 문제 5. avg_score 결측값 행 제거
+
+```{r}
+CAschool <- CAschool %>%
+  filter(!is.na(avg_score))
+```
+
+> `is.na()` : 결측값이면 TRUE 반환. `!`를 앞에 붙이면 **결측값이 아닌** 행만 남김
+
+---
+
+## 문제 6. 전체 평균 성적 → overall_mean 저장
+
+```{r}
+overall_mean <- mean(CAschool$avg_score)
+overall_mean
+```
+
+---
+
+## 문제 7. 전체 평균보다 높은 학교만 추출
+
+```{r}
+CAschool %>%
+  filter(avg_score > overall_mean)
+```
+
+---
+
+## 문제 8. 평균 성적 높은 순서로 정렬
+
+```{r}
+CAschool %>%
+  arrange(desc(avg_score))
+```
+
+> `arrange(desc(...))` : 내림차순 정렬. `arrange(avg_score)` 는 오름차순
+
+---
+
+## 문제 9. 평균 성적 상위 10개 학교 이름만 보기
+
+```{r}
+CAschool %>%
+  arrange(desc(avg_score)) %>%
+  head(10) %>%
+  select(school)
+```
+
+---
+
+## 문제 10. county, school, avg_score 열만 선택
+
+```{r}
+CAschool %>%
+  select(county, school, avg_score)
+```
+
+---
+
+# II. 시각화와 그룹 분석
+
+## 문제 11. income 분포 히스토그램
+
+```{r}
+ggplot(CAschool, aes(x = income)) +
+  geom_histogram()
+```
+
+> `geom_histogram()` : 연속형 변수의 분포를 구간별 막대로 표현
+
+---
+
+## 문제 12. 지역별 avg_score 분포 boxplot (좌표 뒤집기)
+
+```{r fig.height=8}
+ggplot(CAschool, aes(x = county, y = avg_score)) +
+  geom_boxplot() +
+  coord_flip()
+```
+
+> `coord_flip()` : x축과 y축을 바꿔 가로 방향으로 그림. 지역명이 많을 때 가독성 향상
+
+---
+
+## 문제 13. income과 avg_score 관계 산점도
+
+```{r}
+ggplot(CAschool, aes(x = income, y = avg_score)) +
+  geom_point()
+```
+
+---
+
+## 문제 14. county별 학교 수 계산
+
+```{r}
+CAschool %>%
+  group_by(county) %>%
+  summarise(n_school = n())
+```
+
+> `n()` : 각 그룹의 행(관측치) 수를 세는 함수. `group_by()` 와 함께 사용
+
+---
+
+## 문제 15. 지역별 평균 성적 계산 후 높은 순 정렬
+
+```{r}
+CAschool %>%
+  group_by(county) %>%
+  summarise(mean_avg = mean(avg_score)) %>%
+  arrange(desc(mean_avg))
+```
+
+---
+
+## 문제 16. 학생 수 1000명 이상 학교가 가장 많은 county 상위 10개
+
+```{r}
+CAschool %>%
+  filter(students >= 1000) %>%
+  group_by(county) %>%
+  summarise(n = n()) %>%
+  arrange(desc(n)) %>%
+  head(10)
+```
+
+---
+
+## 문제 17. income_level 변수 생성 (17.0 이상 → "high", 미만 → "low")
+
+```{r}
+CAschool <- CAschool %>%
+  mutate(income_level = ifelse(income >= 17.0, "high", "low"))
+```
+
+> `ifelse(조건, 참일 때 값, 거짓일 때 값)` : 조건에 따라 다른 값을 배정
+
+---
+
+## 문제 18. income_level과 grades 교차테이블
+
+```{r}
+tab <- table(CAschool$income_level, CAschool$grades)
+tab
+```
+
+---
+
+## 문제 19. tab에서 행 기준 비율 계산
+
+```{r}
+prop.table(tab, margin = 1)
+```
+
+> `prop.table(tab, margin=1)` : margin=1이면 **행** 기준으로 비율 계산  
+> margin=2면 **열** 기준
+
+---
+
+## 문제 20. 소득 수준별 grades 비율 막대그래프
+
+```{r}
+ggplot(CAschool, aes(x = income_level, fill = grades)) +
+  geom_bar()
+```
+
+> `fill = grades` : grades 범주에 따라 다른 색으로 채움 → 누적 막대그래프 생성
+
+---
+
+# III. 응용
+
+## 문제 21. 지역별 평균 성적이 전체 평균보다 높은 지역만 선택
+
+```{r}
+overall_mean <- mean(CAschool$avg_score)
+
+CAschool %>%
+  group_by(county) %>%
+  summarise(mean_avg = mean(avg_score)) %>%
+  filter(mean_avg > overall_mean)
+```
+
+---
+
+## 문제 22. 각 지역 내 개별 학교의 diff 변수 생성 후 지역 평균보다 가장 높은 학교 정보
+
+```{r}
+CAschool %>%
+  group_by(county) %>%
+  mutate(diff = avg_score - mean(avg_score)) %>%
+  arrange(desc(diff)) %>%
+  slice(1) %>%
+  select(county, school, diff)
+```
+
+> - `mutate(diff = avg_score - mean(avg_score))` : 그룹 내에서 각 학교 점수 - 그룹 평균  
+> - `slice(1)` : 각 그룹에서 첫 번째 행(정렬 후 → 가장 높은 학교)만 선택
+
+---
+
+## 문제 23. 학교 수가 10개 이상인 지역만 선택
+
+```{r}
+CAschool %>%
+  group_by(county) %>%
+  summarise(n_school = n()) %>%
+  filter(n_school >= 10)
+```
+
+---
+
+## 문제 24. high income 학교 비율(rate)이 0보다 큰 지역
+
+```{r}
+CAschool %>%
+  group_by(county) %>%
+  summarise(rate = mean(income_level == "high")) %>%
+  filter(rate > 0)
+```
+
+> `mean(income_level == "high")` : 그룹 내에서 income_level이 "high"인 행의 비율  
+> (TRUE=1, FALSE=0 으로 처리되어 mean()하면 비율이 됨)
+
+---
+
+## 문제 25. 평균 성적이 높은 지역 순으로 막대그래프
+
+```{r fig.height=8}
+CAschool %>%
+  group_by(county) %>%
+  summarise(mean_avg = mean(avg_score)) %>%
+  ggplot(aes(x = reorder(county, mean_avg), y = mean_avg)) +
+  coord_flip() +
+  geom_col()
+```
+
+> - `reorder(county, mean_avg)` : mean_avg 기준으로 county를 정렬하여 그래프에서 순서대로 표시  
+> - `coord_flip()` : 가로 막대 그래프로 변환
+
+---
+
+## 문제 26. income_level이 "high"이면서 avg_score도 전체 평균보다 높은 학교
+
+```{r}
+CAschool %>%
+  filter(income_level == "high" & avg_score > overall_mean)
+```
+
+---
+
+# IV. 오류수정
+
+## 문제 27. county별 lunch 평균 계산 (오류 수정)
+
+**오류 코드:**
+```r
+overall_lunch_mean = mean(CAschool$lunch)
+CAschool %>%
+  group_by(county) %>%
+  summarise(mean_lunch = mean(lunch)) %>%
+  filter(lunch > overall_lunch_mean)   # ← 오류
+```
+
+**오류 원인:**  
+`summarise()` 후에는 `lunch` 열이 사라지고 `mean_lunch` 열만 남음.  
+따라서 `filter()` 에서 `lunch`가 아닌 `mean_lunch`를 써야 함.
+
+**수정된 코드:**
+```{r}
+overall_lunch_mean <- mean(CAschool$lunch)
+
+CAschool %>%
+  group_by(county) %>%
+  summarise(mean_lunch = mean(lunch)) %>%
+  filter(mean_lunch > overall_lunch_mean)
+```
+
+---
+
+## 문제 28. calworks 비율로 그룹 구분 후 비율 계산 (오류 2곳 수정)
+
+**오류 코드:**
+```r
+tmp <- CAschool %>%
+  mutate(
+    avg_score = (read + math) / 2,
+    calworks_level = ifelse(calworks > mean(calworks), "high", "low"),
+    above_avg = avg_score > mean(avg_score)
+  )
+tab <- table(tmp$calworks, tmp$above_avg)   # ← 오류
+```
+
+**오류 원인:**  
+1. `tmp$calworks` → `calworks`의 원래 수치값. 그룹 구분 변수는 `calworks_level`이어야 함  
+2. `prop.table()` 없이 `table()`만 쓰면 비율이 아닌 빈도수가 나옴
+
+**수정된 코드:**
+```{r}
+tmp <- CAschool %>%
+  mutate(
+    calworks_level = ifelse(calworks > mean(calworks), "high", "low"),
+    above_avg = avg_score > mean(avg_score)
+  )
+
+tab <- table(tmp$calworks_level, tmp$above_avg)   # ← calworks_level 로 수정
+prop.table(tab, margin = 1)                        # ← 비율 계산 추가
+```
+
+---
+
+## 문제 29. lunch와 english 관계 산점도 (오류 수정)
+
+**오류 코드:**
+```r
+ggplot(CAschool) + geom_point(x = lunch, y = english)
+```
+
+**오류 원인:**  
+`aes()` 없이 `geom_point()` 안에 직접 변수명을 쓰면 오류 발생.  
+열 이름은 반드시 `aes()` 안에 지정해야 함.
+
+**수정된 코드:**
+```{r}
+ggplot(CAschool, aes(x = lunch, y = english)) +
+  geom_point()
+```
+
+---
+
+*풀이 완료 - 데이터사이언스개론 중간고사 Review*
